@@ -3242,4 +3242,33 @@
     <string name="note_weaver_room_size">Room size</string>
     <!-- Parameter slider in the NoteWeaver reverb effect -->
     <string name="note_weaver_damping">Damping</string>
+
+    <!-- TurnipMC fork notice & features -->
+    <string name="turnipmc_fork_notice">Unofficial fork of Zalith Launcher 2 (GPLv3) • AdrenoTools &amp; Voxy Edition</string>
+    <string name="turnipmc_driver_zip_badge">AdrenoTools ZIP</string>
+    <string name="turnipmc_driver_import_title">Import PC-Emulator GPU Driver (.zip)</string>
+    <string name="turnipmc_driver_import_summary">Import Mesa Turnip (e.g. v26.x for Adreno 825/830/7xx) or Qualcomm AdrenoTools .zip driver packages without installing separate APKs</string>
+    <string name="turnipmc_driver_import_button">Import .zip</string>
+    <string name="turnipmc_driver_import_success">Imported GPU driver: %s</string>
+    <string name="turnipmc_driver_import_failed">Failed to import driver: %s</string>
+    <string name="turnipmc_driver_import_no_so">No Vulkan .so driver library found inside the archive</string>
+    <string name="turnipmc_driver_manage_title">Imported AdrenoTools Drivers</string>
+    <string name="turnipmc_driver_delete_confirm">Delete imported driver %s?</string>
+    <string name="turnipmc_native_import_title">Import Native Library (RocksDB / Voxy)</string>
+    <string name="turnipmc_native_import_summary">Import ARM64 .so or .zip native libraries (such as librocksdbjni-linux64.so required by Voxy) directly into TurnipMC</string>
+    <string name="turnipmc_native_import_success">Imported native libraries: %s</string>
+    <string name="turnipmc_native_import_failed">Failed to import native library: %s</string>
+    <string name="turnipmc_mesa_tu_debug_title">Turnip Debug Flags (TU_DEBUG)</string>
+    <string name="turnipmc_mesa_tu_debug_summary">Optional Mesa Turnip flags for shader/Adreno 8xx compatibility (e.g. noconform, sysmem)</string>
+    <string name="turnipmc_mesa_zink_descriptors_title">Zink Descriptor Mode</string>
+    <string name="turnipmc_mesa_zink_descriptors_summary">Controls Vulkan descriptor strategy in Mesa Zink for Iris shaders and Voxy</string>
+    <string name="turnipmc_mesa_shader_cache_title">Mesa Shader Cache Limit</string>
+    <string name="turnipmc_mesa_shader_cache_summary">Disk cache size for compiled OpenGL/Vulkan shaders</string>
+    <string name="turnipmc_voxy_section_title">Voxy &amp; Voxygen Support</string>
+    <string name="turnipmc_voxy_preset_title">Apply Voxy + Voxygen Preset</string>
+    <string name="turnipmc_voxy_preset_summary">Sets Kopper Zink (Desktop OpenGL 4.6), OpenGL API, and disables System Vulkan override on Adreno GPUs</string>
+    <string name="turnipmc_voxy_preset_applied">Voxy + Voxygen preset applied! Save settings to keep changes.</string>
+    <string name="turnipmc_voxy_diag_title">Voxy Compatibility Check</string>
+    <string name="turnipmc_voxy_diag_summary">Inspect mods, RocksDB native lib, Turnip driver, and shaderpack voxy.json support</string>
+    <string name="turnipmc_voxy_diag_button">Check</string>
 </resources>

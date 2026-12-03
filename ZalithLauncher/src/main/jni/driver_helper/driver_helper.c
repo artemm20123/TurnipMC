@@ -7,8 +7,14 @@
 #include <stdlib.h>
 #include <dlfcn.h>
 #include <android/dlext.h>
+#include <android/log.h>
+#include <stdio.h>
 #include "nsbypass.h"
 #include "GL/gl.h"
+
+#define DH_LOG_TAG "TurnipMC_DriverHelper"
+#define DH_LOGI(...) __android_log_print(ANDROID_LOG_INFO, DH_LOG_TAG, __VA_ARGS__)
+#define DH_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, DH_LOG_TAG, __VA_ARGS__)
 
 //#define ADRENO_POSSIBLE
 #ifdef ADRENO_POSSIBLE
@@ -59,18 +65,28 @@ bool checkAdrenoGraphics() {
 }
 
 void* loadTurnipVulkan(const char* driver_path, const char* native_dir, const char* cache_dir) {
-    if (!checkAdrenoGraphics())
+    if (!checkAdrenoGraphics()) {
+        DH_LOGI("Non-Adreno GPU detected; skipping custom Adreno/Turnip driver loader.");
         return NULL;
+    }
 
-    if (!native_dir || !linker_ns_load(native_dir)) return NULL;
+    if (!native_dir || !linker_ns_load(native_dir)) {
+        DH_LOGE("Failed to initialize linker namespace for path: %s", native_dir ? native_dir : "(null)");
+        return NULL;
+    }
 
     void* linkerhook = linker_ns_dlopen("liblinkerhook.so", RTLD_LOCAL | RTLD_NOW);
-    if (!linkerhook) return NULL;
+    if (!linkerhook) {
+        DH_LOGE("Failed to load liblinkerhook.so: %s", dlerror());
+        return NULL;
+    }
 
     const char* target_driver = (driver_path && strlen(driver_path) > 0) ? driver_path : "libvulkan_freedreno.so";
+    DH_LOGI("Loading custom Vulkan driver '%s' from search path '%s'", target_driver, native_dir);
     void* turnip_driver_handle = linker_ns_dlopen(target_driver, RTLD_LOCAL | RTLD_NOW);
 
     if (!turnip_driver_handle) {
+        DH_LOGE("Failed to load custom Vulkan driver '%s': %s", target_driver, dlerror());
         dlclose(linkerhook);
         return NULL;
     }

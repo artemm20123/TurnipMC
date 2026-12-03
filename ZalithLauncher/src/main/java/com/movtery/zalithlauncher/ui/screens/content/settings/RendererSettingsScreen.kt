@@ -18,6 +18,10 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.settings
 
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,11 +34,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -49,8 +57,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.plugin.Plugin
+import com.movtery.zalithlauncher.game.plugin.driver.AdrenoToolsDriverManager
 import com.movtery.zalithlauncher.game.plugin.driver.Driver
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
+import com.movtery.zalithlauncher.game.plugin.natives.NativePluginManager
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
 import com.movtery.zalithlauncher.game.renderer.LoadedRenderer
 import com.movtery.zalithlauncher.game.renderer.Renderers
@@ -244,11 +254,12 @@ fun RendererSettingsScreen(
                         }
                     }
 
+                    val drivers by DriverPluginManager.driversState.collectAsState()
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         unit = RendererSettings.vulkanDriver,
-                        items = DriverPluginManager.getDriverList(),
+                        items = drivers.ifEmpty { DriverPluginManager.getDriverList() },
                         title = stringResource(R.string.settings_renderer_global_vulkan_driver_title),
                         getItemText = { it.name },
                         getItemId = { it.id },
@@ -413,7 +424,237 @@ fun RendererSettingsScreen(
                     )
                 }
             }
+
+            AnimatedItem { ctx ->
+                TurnipMCDriverAndMesaSection(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx)
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TurnipMCDriverAndMesaSection(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val drivers by DriverPluginManager.driversState.collectAsState()
+    val zipDrivers = remember(drivers) { drivers.filter { it.isZipDriver } }
+    var pendingDeleteDriver by remember { mutableStateOf<Driver?>(null) }
+
+    fun queryDisplayName(uri: android.net.Uri): String? {
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    val importDriverLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val fileName = queryDisplayName(uri)
+            AdrenoToolsDriverManager.importDriverZip(context, uri, fileName)
+                .onSuccess { imported ->
+                    RendererSettings.vulkanDriver.save(imported.id)
+                    RendererSettings.zinkPreferSystemDriver.save(false)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.turnipmc_driver_import_success, imported.name),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                .onFailure { err ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.turnipmc_driver_import_failed, err.localizedMessage ?: err.toString()),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        }
+    }
+
+    val importNativeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val fileName = queryDisplayName(uri) ?: "native.so"
+            NativePluginManager.importLocalNativeLibrary(context, uri, fileName)
+                .onSuccess { libs ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.turnipmc_native_import_success, libs.joinToString(", ")),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                .onFailure { err ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.turnipmc_native_import_failed, err.localizedMessage ?: err.toString()),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+        }
+    }
+
+    SettingsCardColumn(modifier = modifier) {
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Top
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(all = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TitleAndSummary(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.turnipmc_driver_import_title),
+                    summary = stringResource(R.string.turnipmc_driver_import_summary)
+                )
+                Button(
+                    onClick = {
+                        importDriverLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                    }
+                ) {
+                    Text(text = stringResource(R.string.turnipmc_driver_import_button))
+                }
+            }
+        }
+
+        if (zipDrivers.isNotEmpty()) {
+            SettingsCard(
+                modifier = Modifier.fillMaxWidth(),
+                position = CardPosition.Middle
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(all = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.turnipmc_driver_manage_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    zipDrivers.forEach { driver ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = driver.name, style = MaterialTheme.typography.bodyMedium)
+                                DriverSummaryLayout(driver)
+                            }
+                            TextButton(onClick = { pendingDeleteDriver = driver }) {
+                                Text(text = stringResource(R.string.generic_delete))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(all = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TitleAndSummary(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.turnipmc_native_import_title),
+                    summary = stringResource(R.string.turnipmc_native_import_summary)
+                )
+                OutlinedButton(
+                    onClick = {
+                        importNativeLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                    }
+                ) {
+                    Text(text = stringResource(R.string.turnipmc_driver_import_button))
+                }
+            }
+        }
+
+        val tuDebugOptions = remember {
+            listOf(
+                "" to "Default (Off)",
+                "noconform" to "noconform (More GL/Vulkan extensions)",
+                "sysmem" to "sysmem (Fix GMEM visual glitches)",
+                "gmem" to "gmem (Force GMEM binning)",
+                "noconform,sysmem" to "noconform,sysmem (Adreno 8xx / Shaders)"
+            )
+        }
+        ListSettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            unit = RendererSettings.turnipDebugFlags,
+            items = tuDebugOptions,
+            title = stringResource(R.string.turnipmc_mesa_tu_debug_title),
+            summary = stringResource(R.string.turnipmc_mesa_tu_debug_summary),
+            getItemText = { it.second },
+            getItemId = { it.first }
+        )
+
+        val zinkDescOptions = remember {
+            listOf(
+                "auto" to "Auto",
+                "lazy" to "Lazy (Recommended for shaders)",
+                "db" to "Descriptor Buffer (db)"
+            )
+        }
+        ListSettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            unit = RendererSettings.zinkDescriptorMode,
+            items = zinkDescOptions,
+            title = stringResource(R.string.turnipmc_mesa_zink_descriptors_title),
+            summary = stringResource(R.string.turnipmc_mesa_zink_descriptors_summary),
+            getItemText = { it.second },
+            getItemId = { it.first }
+        )
+
+        val cacheSizeOptions = remember {
+            listOf("512M", "1G", "2G", "4G")
+        }
+        ListSettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Bottom,
+            unit = RendererSettings.mesaShaderCacheSize,
+            items = cacheSizeOptions,
+            title = stringResource(R.string.turnipmc_mesa_shader_cache_title),
+            summary = stringResource(R.string.turnipmc_mesa_shader_cache_summary),
+            getItemText = { it },
+            getItemId = { it }
+        )
+    }
+
+    pendingDeleteDriver?.let { target ->
+        SimpleAlertDialog(
+            title = stringResource(R.string.generic_delete),
+            text = stringResource(R.string.turnipmc_driver_delete_confirm, target.name),
+            onConfirm = {
+                AdrenoToolsDriverManager.deleteDriver(context, target.id)
+                if (RendererSettings.vulkanDriver.getValue() == target.id) {
+                    RendererSettings.vulkanDriver.save(RendererSettings.vulkanDriver.defaultValue)
+                }
+                pendingDeleteDriver = null
+            },
+            onDismiss = { pendingDeleteDriver = null }
+        )
     }
 }
 

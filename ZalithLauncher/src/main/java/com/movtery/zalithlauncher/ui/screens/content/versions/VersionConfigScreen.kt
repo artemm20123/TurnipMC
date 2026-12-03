@@ -21,6 +21,8 @@ package com.movtery.zalithlauncher.ui.screens.content.versions
 import android.os.Build
 import android.os.Vibrator
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -66,6 +69,8 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedColumn
 import com.movtery.zalithlauncher.ui.components.IDItem
+import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
+import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
@@ -151,6 +156,16 @@ fun VersionConfigScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animated(ctx),
+                    stateful = stateful,
+                )
+            }
+
+            AnimatedItem { ctx ->
+                VoxyConfigs(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx),
+                    version = version,
                     stateful = stateful,
                 )
             }
@@ -322,7 +337,8 @@ private fun VersionConfigs(
             summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary)
         )
 
-        val drivers = DriverPluginManager.getDriverList()
+        val liveDrivers by DriverPluginManager.driversState.collectAsStateWithLifecycle()
+        val drivers = liveDrivers.ifEmpty { DriverPluginManager.getDriverList() }
         val driversIdList = getIDList(drivers) { IDItem(it.id, it.name) }
         ListSettingsCard(
             modifier = Modifier.fillMaxWidth(),
@@ -387,6 +403,117 @@ private fun VersionConfigs(
             getItemText = { it.title },
             getItemId = { it.id },
             onValueChange = { stateful.control = it.id }
+        )
+    }
+}
+
+@Composable
+private fun VoxyConfigs(
+    version: Version,
+    stateful: StatefulVersionConfig,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var diagDialogText by remember { mutableStateOf<String?>(null) }
+
+    SettingsCardColumn(
+        modifier = modifier
+    ) {
+        Text(
+            modifier = Modifier.padding(all = 8.dp),
+            text = stringResource(R.string.turnipmc_voxy_section_title),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge
+        )
+
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Top
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(all = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TitleAndSummary(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.turnipmc_voxy_preset_title),
+                    summary = stringResource(R.string.turnipmc_voxy_preset_summary)
+                )
+                androidx.compose.material3.Button(
+                    onClick = {
+                        val tempConfig = version.getVersionConfig()
+                        stateful.packInto(tempConfig)
+                        com.movtery.zalithlauncher.game.support.voxy.VoxyCompatHelper.applyVoxyPreset(tempConfig)
+                        stateful.renderer = tempConfig.renderer
+                        stateful.graphicsApi = tempConfig.graphicsApi
+                        stateful.zinkPreferSystemDriver = tempConfig.zinkPreferSystemDriver
+                        stateful.driver = tempConfig.driver
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.turnipmc_voxy_preset_applied),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                ) {
+                    Text(text = stringResource(R.string.generic_confirm))
+                }
+            }
+        }
+
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Bottom
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(all = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TitleAndSummary(
+                    modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.turnipmc_voxy_diag_title),
+                    summary = stringResource(R.string.turnipmc_voxy_diag_summary)
+                )
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        val report = com.movtery.zalithlauncher.game.support.voxy.VoxyCompatHelper.inspectVersion(version)
+                        val sb = StringBuilder()
+                        sb.appendLine("Voxy mod: ${if (report.hasVoxy) "OK" else "Not found in mods/"}")
+                        sb.appendLine("Voxygen (WorldGen): ${if (report.hasVoxygen) "OK" else "Not installed (optional)"}")
+                        sb.appendLine("Android compat mod (voxy-android-compat / poxy): ${if (report.hasAndroidCompatMod) "OK" else "MISSING"}")
+                        sb.appendLine("RocksDB ARM64 native lib: ${if (report.hasRocksDbNative) "OK" else "MISSING (import in Renderer Settings)"}")
+                        sb.appendLine("Desktop GL 4.6 renderer (Kopper Zink): ${if (report.isUsingDesktopGlRenderer) "OK" else "Not selected"}")
+                        if (report.isAdrenoDevice) {
+                            sb.appendLine("Adreno Turnip active: ${if (!report.isSystemVulkanOverridingTurnip) "OK" else "BLOCKED (disable Prefer system Vulkan driver!)"}")
+                        } else {
+                            sb.appendLine("GPU: Non-Adreno (use MobileGlues/fallback renderer)")
+                        }
+                        if (report.shaderStatuses.isNotEmpty()) {
+                            sb.appendLine()
+                            sb.appendLine("Shaderpacks (voxy.json check):")
+                            report.shaderStatuses.forEach { s ->
+                                sb.appendLine("• ${s.fileName}: ${if (s.supportsVoxy) "Voxy supported" else "No Voxy support"}")
+                            }
+                        }
+                        diagDialogText = sb.toString().trim()
+                    }
+                ) {
+                    Text(text = stringResource(R.string.turnipmc_voxy_diag_button))
+                }
+            }
+        }
+    }
+
+    diagDialogText?.let { reportText ->
+        SimpleAlertDialog(
+            title = stringResource(R.string.turnipmc_voxy_diag_title),
+            text = reportText,
+            onDismiss = { diagDialogText = null }
         )
     }
 }

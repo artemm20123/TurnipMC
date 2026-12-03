@@ -1248,4 +1248,33 @@
     <string name="guide_joystick_events_lock_text4">Нажмите на кнопку, чтобы отредактировать события срабатывания</string>
     <string name="guide_joystick_events_events_text1">Задействуемые события такие же, как у обычных кнопок, — свободы очень много</string>
     <string name="guide_joystick_events_events_text2">Если нужно только управлять игрой, просто отредактируйте привязки клавиш в разделе «Клавиша»</string>
+
+    <!-- TurnipMC -->
+    <string name="turnipmc_fork_notice">Неофициальный форк Zalith Launcher 2 (GPLv3) • AdrenoTools &amp; Voxy Edition</string>
+    <string name="turnipmc_driver_zip_badge">AdrenoTools ZIP</string>
+    <string name="turnipmc_driver_import_title">Импорт GPU-драйвера эмуляторов ПК (.zip)</string>
+    <string name="turnipmc_driver_import_summary">Импортируйте .zip-драйверы Mesa Turnip (в т.ч. v26.x для Adreno 825/830/7xx) или Qualcomm AdrenoTools напрямую без установки отдельных APK</string>
+    <string name="turnipmc_driver_import_button">Импорт .zip</string>
+    <string name="turnipmc_driver_import_success">Драйвер импортирован: %s</string>
+    <string name="turnipmc_driver_import_failed">Ошибка импорта драйвера: %s</string>
+    <string name="turnipmc_driver_import_no_so">В архиве не найдена библиотека драйвера Vulkan (.so)</string>
+    <string name="turnipmc_driver_manage_title">Импортированные драйверы AdrenoTools</string>
+    <string name="turnipmc_driver_delete_confirm">Удалить импортированный драйвер %s?</string>
+    <string name="turnipmc_native_import_title">Импорт нативной библиотеки (RocksDB / Voxy)</string>
+    <string name="turnipmc_native_import_summary">Импортируйте ARM64 .so или .zip библиотеки (например, librocksdbjni-linux64.so для сохранения LOD-базы Voxy) прямо в TurnipMC</string>
+    <string name="turnipmc_native_import_success">Импортированы нативные библиотеки: %s</string>
+    <string name="turnipmc_native_import_failed">Ошибка импорта библиотеки: %s</string>
+    <string name="turnipmc_mesa_tu_debug_title">Флаги Turnip (TU_DEBUG)</string>
+    <string name="turnipmc_mesa_tu_debug_summary">Дополнительные флаги Mesa Turnip для совместимости шейдеров и Adreno 8xx (например, noconform, sysmem)</string>
+    <string name="turnipmc_mesa_zink_descriptors_title">Режим дескрипторов Zink</string>
+    <string name="turnipmc_mesa_zink_descriptors_summary">Стратегия дескрипторов Vulkan в Mesa Zink для шейдеров Iris и Voxy</string>
+    <string name="turnipmc_mesa_shader_cache_title">Кэш шейдеров Mesa</string>
+    <string name="turnipmc_mesa_shader_cache_summary">Максимальный размер дискового кэша скомпилированных шейдеров</string>
+    <string name="turnipmc_voxy_section_title">Поддержка Voxy и Voxygen</string>
+    <string name="turnipmc_voxy_preset_title">Применить пресет Voxy + Voxygen</string>
+    <string name="turnipmc_voxy_preset_summary">Выбирает Kopper Zink (Desktop OpenGL 4.6), OpenGL API и отключает системный Vulkan-драйвер на Adreno</string>
+    <string name="turnipmc_voxy_preset_applied">Пресет Voxy + Voxygen применён! Сохраните настройки профиля.</string>
+    <string name="turnipmc_voxy_diag_title">Проверка совместимости Voxy</string>
+    <string name="turnipmc_voxy_diag_summary">Проверка модов, нативной библиотеки RocksDB, драйвера Turnip и поддержки voxy.json в шейдерпаках</string>
+    <string name="turnipmc_voxy_diag_button">Проверить</string>
 </resources>

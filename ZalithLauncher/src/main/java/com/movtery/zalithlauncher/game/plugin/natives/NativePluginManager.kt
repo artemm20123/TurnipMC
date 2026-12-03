@@ -48,16 +48,95 @@ object NativePluginManager: ApkPluginManager() {
     }
 
     /**
-     * 获取所有未禁用的原生库插件的 native lib dir
+     * 获取所有未禁用的原生库插件的 native lib dir（包含 TurnipMC 本地导入的 ARM64 原生库，例如 Voxy 所需的 RocksDB）
      */
     fun getPaths(): List<String> {
-        if (nativePlugins.isEmpty()) return emptyList()
         val disabled = disabledPlugins.toSet()
         return buildList {
             nativePlugins.forEach { plugin ->
                 if (plugin.packageName in disabled) return@forEach
                 add(plugin.path)
             }
+            val localDir = com.movtery.zalithlauncher.path.PathManager.DIR_LOCAL_NATIVES
+            if (localDir.isDirectory && localDir.listFiles()?.any { it.isFile && it.name.endsWith(".so") } == true) {
+                add(localDir.absolutePath)
+            }
+        }
+    }
+
+    /**
+     * Checks whether a RocksDB native library (required by Voxy on Android) is available
+     * either from an installed NativeLibPlugin APK or imported locally into TurnipMC.
+     */
+    fun hasRocksDbNative(): Boolean {
+        val allDirs = getPaths()
+        return allDirs.any { dirPath ->
+            val dir = java.io.File(dirPath)
+            dir.isDirectory && dir.listFiles()?.any { file ->
+                file.isFile && file.name.contains("rocksdb", ignoreCase = true) && file.name.endsWith(".so")
+            } == true
+        }
+    }
+
+    /**
+     * Imports a local ARM64 .so file or .zip containing .so libraries (such as librocksdbjni-linux64.so)
+     * into TurnipMC's private native library directory.
+     */
+    fun importLocalNativeLibrary(
+        context: Context,
+        uri: android.net.Uri,
+        fileName: String
+    ): Result<List<String>> {
+        return runCatching {
+            val targetDir = com.movtery.zalithlauncher.path.PathManager.DIR_LOCAL_NATIVES
+            if (!targetDir.exists()) targetDir.mkdirs()
+            val imported = mutableListOf<String>()
+
+            if (fileName.endsWith(".zip", ignoreCase = true)) {
+                val canonicalRoot = targetDir.canonicalPath + java.io.File.separator
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    java.util.zip.ZipInputStream(input.buffered()).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val baseName = java.io.File(entry.name).name
+                                if (baseName.endsWith(".so")) {
+                                    val outFile = java.io.File(targetDir, baseName)
+                                    if (!outFile.canonicalPath.startsWith(canonicalRoot)) {
+                                        throw SecurityException("Blocked zip path traversal: ${entry.name}")
+                                    }
+                                    java.io.FileOutputStream(outFile).use { fos -> zis.copyTo(fos) }
+                                    runCatching {
+                                        outFile.setReadable(true, false)
+                                        outFile.setExecutable(true, false)
+                                        outFile.setWritable(false, false)
+                                    }
+                                    imported.add(baseName)
+                                }
+                            }
+                            zis.closeEntry()
+                            entry = zis.nextEntry
+                        }
+                    }
+                } ?: error("Failed to open archive")
+            } else if (fileName.endsWith(".so", ignoreCase = true)) {
+                val baseName = java.io.File(fileName).name
+                val outFile = java.io.File(targetDir, baseName)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    java.io.FileOutputStream(outFile).use { fos -> input.copyTo(fos) }
+                } ?: error("Failed to open library file")
+                runCatching {
+                    outFile.setReadable(true, false)
+                    outFile.setExecutable(true, false)
+                    outFile.setWritable(false, false)
+                }
+                imported.add(baseName)
+            } else {
+                error("Only .so or .zip files are supported")
+            }
+
+            if (imported.isEmpty()) error("No .so libraries found in selected file")
+            imported
         }
     }
 

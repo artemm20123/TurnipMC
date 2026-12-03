@@ -26,12 +26,20 @@ import com.movtery.zalithlauncher.game.plugin.ApkPluginManager
 import com.movtery.zalithlauncher.game.plugin.cacheAppIcon
 import com.movtery.zalithlauncher.setting.RendererSettings
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
 /**
- * FCL 驱动器插件
+ * FCL 驱动器插件 + TurnipMC AdrenoTools .zip 驱动管理器
  * [FCL DriverPlugin.kt](https://github.com/FCL-Team/FoldCraftLauncher/blob/main/FCLauncher/src/main/java/com/tungsten/fclauncher/plugins/DriverPlugin.kt)
  */
 object DriverPluginManager: ApkPluginManager() {
     private val driverList: MutableList<Driver> = mutableListOf()
+
+    private val _driversState = MutableStateFlow<List<Driver>>(emptyList())
+    val driversState: StateFlow<List<Driver>> = _driversState.asStateFlow()
 
     fun getDriverList(): List<Driver> = driverList.toList()
 
@@ -39,7 +47,7 @@ object DriverPluginManager: ApkPluginManager() {
         driverList.find { it.id == driverId } ?: driverList[0]
 
     /**
-     * 初始化驱动器
+     * 初始化驱动器（内置 Turnip + 已导入的 AdrenoTools .zip 驱动）
      */
     fun initDriver(context: Context) {
         driverList.clear()
@@ -54,6 +62,18 @@ object DriverPluginManager: ApkPluginManager() {
                 isLauncher = true
             )
         )
+        driverList.addAll(AdrenoToolsDriverManager.loadInstalledZipDrivers(context))
+        _driversState.update { driverList.toList() }
+    }
+
+    /**
+     * 重新加载本地导入的 AdrenoTools .zip 驱动（保留内置和 APK 插件驱动）
+     */
+    fun reloadZipDrivers(context: Context) {
+        driverList.removeAll { it.isZipDriver }
+        val insertIndex = if (driverList.isNotEmpty()) 1 else 0
+        driverList.addAll(insertIndex, AdrenoToolsDriverManager.loadInstalledZipDrivers(context))
+        _driversState.update { driverList.toList() }
     }
 
     /**
@@ -86,6 +106,7 @@ object DriverPluginManager: ApkPluginManager() {
                 )
 
                 driverList.add(plugin)
+                _driversState.update { driverList.toList() }
 
                 runCatching {
                     cacheAppIcon(context, info)

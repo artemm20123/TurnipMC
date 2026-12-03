@@ -116,13 +116,24 @@ void load_vulkan() {
     int deviceApiLevel = android_get_device_api_level();
     if ((zinkPreferSystemDriver == NULL || strcmp(zinkPreferSystemDriver, "1") != 0) && deviceApiLevel >= 28) {
 #ifdef ADRENO_POSSIBLE
-        const char* native_dir = getenv("DRIVER_PATH");
+        const char* driver_dir = getenv("DRIVER_PATH");
+        const char* app_native_dir = getenv("APP_NATIVE_LIB_DIR");
+        const char* driver_lib = getenv("DRIVER_LIBRARY_NAME");
         const char* cache_dir = getenv("TMPDIR");
 
-        void* result = loadTurnipVulkan(NULL, native_dir, cache_dir);
+        char combined_search_path[4096];
+        const char* search_path = driver_dir;
+        if (driver_dir && app_native_dir && strcmp(driver_dir, app_native_dir) != 0) {
+            snprintf(combined_search_path, sizeof(combined_search_path), "%s:%s", driver_dir, app_native_dir);
+            search_path = combined_search_path;
+        }
+
+        void* result = loadTurnipVulkan(driver_lib, search_path, cache_dir);
         if (result != NULL)
         {
-            printf("AdrenoSupp: Loaded Turnip, loader address: %p\n", result);
+            printf("AdrenoSupp: Loaded custom Vulkan driver (%s), loader address: %p\n",
+                   (driver_lib && strlen(driver_lib) > 0) ? driver_lib : "libvulkan_freedreno.so",
+                   result);
             set_vulkan_ptr(result);
             return;
         }

@@ -156,7 +156,13 @@ class VulkanCheckerViewModel: ViewModel() {
         return withContext(Dispatchers.IO) {
             if (useTurnip) {
                 val tempDir = File(PathManager.DIR_CACHE, "vulkan_temp")
-                VulkanChecker.checkCapabilities(null, driver.path, tempDir.absolutePath)
+                if (!tempDir.exists()) tempDir.mkdirs()
+                val searchPath = if (driver.path != PathManager.DIR_NATIVE_LIB) {
+                    "${driver.path}:${PathManager.DIR_NATIVE_LIB}"
+                } else {
+                    driver.path
+                }
+                VulkanChecker.checkCapabilities(driver.libraryName, searchPath, tempDir.absolutePath)
             } else {
                 VulkanChecker.checkCapabilities(null, null, null)
             }

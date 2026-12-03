@@ -29,6 +29,8 @@ class Driver(
     val summary: String? = null,
     val path: String,
     val isLauncher: Boolean,
+    val libraryName: String? = null,
+    val isZipDriver: Boolean = false,
 ): ApkPlugin(
     packageName = id,
     appName = appName,

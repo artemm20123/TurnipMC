@@ -195,8 +195,24 @@ class GameLauncher(
     override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
         val envMap = super.initEnv(screenSize)
 
-        envMap["DRIVER_PATH"] = DriverPluginManager.getDriver(version.getDriver()).path
+        val selectedDriver = DriverPluginManager.getDriver(version.getDriver())
+        envMap["DRIVER_PATH"] = selectedDriver.path
+        envMap["APP_NATIVE_LIB_DIR"] = PathManager.DIR_NATIVE_LIB
+        selectedDriver.libraryName?.takeIf { it.isNotBlank() }?.let { libName ->
+            envMap["DRIVER_LIBRARY_NAME"] = libName
+        }
         envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
+
+        // TurnipMC: Mesa Turnip & Zink shader/Voxy tuning
+        RendererSettings.turnipDebugFlags.getValue().trim().takeIf { it.isNotEmpty() }?.let { tuDebug ->
+            envMap["TU_DEBUG"] = tuDebug
+        }
+        RendererSettings.zinkDescriptorMode.getValue().trim().takeIf { it.isNotEmpty() && it != "auto" }?.let { mode ->
+            envMap["ZINK_DESCRIPTORS"] = mode
+        }
+        RendererSettings.mesaShaderCacheSize.getValue().trim().takeIf { it.isNotEmpty() }?.let { cacheSize ->
+            envMap["MESA_SHADER_CACHE_MAX_SIZE"] = cacheSize
+        }
 
         checkAndUsedJSPH(envMap, runtime)
         version.getVersionInfo()?.loaderInfos?.forEach { info ->

@@ -96,4 +96,24 @@ object RendererSettings : SettingsRegistry() {
      * 启用着色器日志输出
      */
     val dumpShaders = boolSetting("dumpShaders", false)
+
+    /**
+     * TurnipMC: Custom TU_DEBUG flags for Mesa Turnip (e.g., "noconform", "sysmem", "gmem")
+     */
+    val turnipDebugFlags = stringSetting("turnipDebugFlags", "")
+
+    /**
+     * TurnipMC: Zink descriptor mode ("auto", "lazy", "db")
+     */
+    val zinkDescriptorMode = stringSetting("zinkDescriptorMode", "auto")
+
+    /**
+     * TurnipMC: Mesa disk shader cache max size (e.g., "512M", "1G", "2G")
+     */
+    val mesaShaderCacheSize = stringSetting("mesaShaderCacheSize", "1G")
+
+    /**
+     * TurnipMC: Auto-apply Voxy / Voxygen compatibility tweaks (GL 4.6 overrides, local RocksDB libs)
+     */
+    val voxyAutoCompat = boolSetting("voxyAutoCompat", true)
 }
