@@ -242,11 +242,14 @@ android {
         manifestPlaceholders["launcher_name"] = launcherAPPName
     }
 
+    val hasReleaseSigning = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt").isNotEmpty() &&
+        getKeyFromLocal("KEY_PASSWORD", ".key_password.txt").isNotEmpty()
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("releaseBuild")
+            signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "releaseBuild" else "debugBuild")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
