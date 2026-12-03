@@ -244,11 +244,12 @@ android {
 
     val hasReleaseSigning = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt").isNotEmpty() &&
         getKeyFromLocal("KEY_PASSWORD", ".key_password.txt").isNotEmpty()
+    val enableReleaseMinify = (project.findProperty("releaseMinify") as? String)?.toBooleanStrictOrNull() ?: true
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = enableReleaseMinify
+            isShrinkResources = enableReleaseMinify
             signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "releaseBuild" else "debugBuild")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
