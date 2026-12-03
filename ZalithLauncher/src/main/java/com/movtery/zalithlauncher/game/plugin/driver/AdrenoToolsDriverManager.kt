@@ -131,6 +131,29 @@ object AdrenoToolsDriverManager {
      */
     fun importDriverZip(context: Context, uri: Uri, fallbackFileName: String? = null): Result<Driver> {
         return runCatching {
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: error("Unable to open driver archive stream")
+            stream.use { importDriverStream(context, it, fallbackFileName).getOrThrow() }
+        }
+    }
+
+    /**
+     * Imports a standard AdrenoTools .zip driver package (or DroidDeck Android+Linux bundle) from a local [File].
+     */
+    fun importDriverFile(context: Context, archiveFile: File, fallbackFileName: String? = null): Result<Driver> {
+        return runCatching {
+            archiveFile.inputStream().use {
+                importDriverStream(context, it, fallbackFileName ?: archiveFile.name).getOrThrow()
+            }
+        }
+    }
+
+    private fun importDriverStream(
+        context: Context,
+        input: java.io.InputStream,
+        fallbackFileName: String?
+    ): Result<Driver> {
+        return runCatching {
             val folderId = "drv_${UUID.randomUUID().toString().take(8)}"
             val targetDir = File(driversRootDir(), folderId)
             if (!targetDir.mkdirs()) {
@@ -139,13 +162,14 @@ object AdrenoToolsDriverManager {
 
             try {
                 val canonicalRoot = targetDir.canonicalPath + File.separator
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    ZipInputStream(input.buffered()).use { zis ->
-                        var entry = zis.nextEntry
-                        while (entry != null) {
-                            if (!entry.isDirectory) {
-                                // Flatten nested directories if driver files are inside a single subfolder,
-                                // keeping only the base filename for .so and meta.json
+                ZipInputStream(input.buffered()).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val normalizedEntry = entry.name.replace('\\', '/').lowercase()
+                            // Skip Linux glibc binaries in dual Android+Linux bundles (e.g. DroidDeck all-in-one zip)
+                            val isLinuxBundleEntry = normalizedEntry.startsWith("linux/") || normalizedEntry.contains("/linux/")
+                            if (!isLinuxBundleEntry) {
                                 val baseName = File(entry.name).name
                                 if (baseName.endsWith(".so") || baseName.equals(META_JSON_FILE, ignoreCase = true)) {
                                     val outFile = File(targetDir, baseName)
@@ -161,11 +185,11 @@ object AdrenoToolsDriverManager {
                                     }
                                 }
                             }
-                            zis.closeEntry()
-                            entry = zis.nextEntry
                         }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
                     }
-                } ?: error("Unable to open driver archive stream")
+                }
 
                 val metaFile = File(targetDir, META_JSON_FILE)
                 var meta = runCatching {

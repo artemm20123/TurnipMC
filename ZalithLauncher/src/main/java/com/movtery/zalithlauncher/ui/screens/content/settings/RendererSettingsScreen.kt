@@ -32,8 +32,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -444,6 +446,7 @@ private fun TurnipMCDriverAndMesaSection(
     val drivers by DriverPluginManager.driversState.collectAsState()
     val zipDrivers = remember(drivers) { drivers.filter { it.isZipDriver } }
     var pendingDeleteDriver by remember { mutableStateOf<Driver?>(null) }
+    var showDownloadDialog by remember { mutableStateOf(false) }
 
     fun queryDisplayName(uri: android.net.Uri): String? {
         return runCatching {
@@ -515,10 +518,34 @@ private fun TurnipMCDriverAndMesaSection(
             ) {
                 TitleAndSummary(
                     modifier = Modifier.weight(1f),
+                    title = stringResource(R.string.turnipmc_driver_download_title),
+                    summary = stringResource(R.string.turnipmc_driver_download_summary)
+                )
+                Button(
+                    onClick = { showDownloadDialog = true }
+                ) {
+                    Text(text = stringResource(R.string.turnipmc_driver_download_button))
+                }
+            }
+        }
+
+        SettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(all = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TitleAndSummary(
+                    modifier = Modifier.weight(1f),
                     title = stringResource(R.string.turnipmc_driver_import_title),
                     summary = stringResource(R.string.turnipmc_driver_import_summary)
                 )
-                Button(
+                OutlinedButton(
                     onClick = {
                         importDriverLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                     }
@@ -656,6 +683,187 @@ private fun TurnipMCDriverAndMesaSection(
             onDismiss = { pendingDeleteDriver = null }
         )
     }
+
+    if (showDownloadDialog) {
+        TurnipDriverDownloadDialog(
+            onDismiss = { showDownloadDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun TurnipDriverDownloadDialog(
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val sources = com.movtery.zalithlauncher.game.plugin.driver.TurnipDriverDownloader.SOURCES
+    var selectedSource by remember { mutableStateOf(sources.first()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var assets by remember {
+        mutableStateOf<List<com.movtery.zalithlauncher.game.plugin.driver.RemoteDriverAsset>>(emptyList())
+    }
+    var installingAsset by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(selectedSource) {
+        isLoading = true
+        errorText = null
+        assets = emptyList()
+        com.movtery.zalithlauncher.game.plugin.driver.TurnipDriverDownloader.fetchReleases(selectedSource)
+            .onSuccess { list ->
+                assets = list
+                isLoading = false
+            }
+            .onFailure { err ->
+                errorText = err.localizedMessage ?: err.toString()
+                isLoading = false
+            }
+    }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (installingAsset == null) onDismiss() },
+        title = {
+            Text(text = stringResource(R.string.turnipmc_driver_download_title))
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    sources.forEach { src ->
+                        val isSelected = src.id == selectedSource.id
+                        androidx.compose.material3.FilterChip(
+                            selected = isSelected,
+                            onClick = { if (installingAsset == null) selectedSource = src },
+                            label = { Text(text = src.repo.take(18), style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = "${selectedSource.title}\n${selectedSource.subtitle}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.alpha(0.8f)
+                )
+
+                when {
+                    installingAsset != null -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        ) {
+                            androidx.compose.material3.CircularProgressIndicator()
+                            Text(
+                                text = stringResource(R.string.turnipmc_driver_download_installing, installingAsset ?: ""),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    isLoading -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        ) {
+                            androidx.compose.material3.CircularProgressIndicator()
+                            Text(
+                                text = stringResource(R.string.turnipmc_driver_download_loading),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    errorText != null -> {
+                        Text(
+                            text = errorText ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    assets.isEmpty() -> {
+                        Text(
+                            text = stringResource(R.string.turnipmc_driver_download_empty),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    else -> {
+                        androidx.compose.foundation.lazy.LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 280.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(assets.size) { idx ->
+                                val item = assets[idx]
+                                val sizeMb = String.format("%.1f MB", item.sizeBytes / (1024.0 * 1024.0))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.assetName,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        Text(
+                                            text = "${item.releaseTag} • ${item.publishedAt} • $sizeMb",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.alpha(0.7f)
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            installingAsset = item.assetName
+                                            scope.launch {
+                                                com.movtery.zalithlauncher.game.plugin.driver.TurnipDriverDownloader
+                                                    .downloadAndInstall(context, item)
+                                                    .onSuccess { imported ->
+                                                        RendererSettings.vulkanDriver.save(imported.id)
+                                                        RendererSettings.zinkPreferSystemDriver.save(false)
+                                                        Toast.makeText(
+                                                            context,
+                                                            context.getString(R.string.turnipmc_driver_import_success, imported.name),
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                        installingAsset = null
+                                                        onDismiss()
+                                                    }
+                                                    .onFailure { err ->
+                                                        Toast.makeText(
+                                                            context,
+                                                            context.getString(R.string.turnipmc_driver_import_failed, err.localizedMessage ?: err.toString()),
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                        installingAsset = null
+                                                    }
+                                            }
+                                        }
+                                    ) {
+                                        Text(text = stringResource(R.string.turnipmc_driver_download_button))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (installingAsset == null) onDismiss() },
+                enabled = installingAsset == null
+            ) {
+                Text(text = stringResource(R.string.generic_cancel))
+            }
+        }
+    )
 }
 
 @Composable

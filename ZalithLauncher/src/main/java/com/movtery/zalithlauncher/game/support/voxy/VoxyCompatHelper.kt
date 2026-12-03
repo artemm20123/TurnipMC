@@ -25,7 +25,7 @@ import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.game.version.installed.SettingState
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionConfig
-import com.movtery.zalithlauncher.utils.device.isAdrenoGPU
+import com.movtery.zalithlauncher.utils.isAdrenoGPU
 import java.io.File
 import java.util.zip.ZipFile
 

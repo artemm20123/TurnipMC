@@ -1277,4 +1277,10 @@
     <string name="turnipmc_voxy_diag_title">Проверка совместимости Voxy</string>
     <string name="turnipmc_voxy_diag_summary">Проверка модов, нативной библиотеки RocksDB, драйвера Turnip и поддержки voxy.json в шейдерпаках</string>
     <string name="turnipmc_voxy_diag_button">Проверить</string>
+    <string name="turnipmc_driver_download_title">Скачать драйвер Turnip (GitHub)</string>
+    <string name="turnipmc_driver_download_summary">Загрузка свежих сборок Mesa Turnip (StevenMXZ для Adreno 825/830, DroidDeck, Banner, MrPurple, K11MCH1)</string>
+    <string name="turnipmc_driver_download_button">Скачать</string>
+    <string name="turnipmc_driver_download_loading">Загрузка релизов с GitHub…</string>
+    <string name="turnipmc_driver_download_installing">Скачивание и установка %s…</string>
+    <string name="turnipmc_driver_download_empty">Подходящие .zip-драйверы в последних релизах не найдены</string>
 </resources>
