@@ -105,6 +105,10 @@ object NativePluginManager: ApkPluginManager() {
                                     if (!outFile.canonicalPath.startsWith(canonicalRoot)) {
                                         throw SecurityException("Blocked zip path traversal: ${entry.name}")
                                     }
+                                    if (outFile.exists()) {
+                                        runCatching { outFile.setWritable(true, false) }
+                                        outFile.delete()
+                                    }
                                     java.io.FileOutputStream(outFile).use { fos -> zis.copyTo(fos) }
                                     runCatching {
                                         outFile.setReadable(true, false)
@@ -122,6 +126,10 @@ object NativePluginManager: ApkPluginManager() {
             } else if (fileName.endsWith(".so", ignoreCase = true)) {
                 val baseName = java.io.File(fileName).name
                 val outFile = java.io.File(targetDir, baseName)
+                if (outFile.exists()) {
+                    runCatching { outFile.setWritable(true, false) }
+                    outFile.delete()
+                }
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     java.io.FileOutputStream(outFile).use { fos -> input.copyTo(fos) }
                 } ?: error("Failed to open library file")
